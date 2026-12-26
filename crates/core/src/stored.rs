@@ -337,11 +337,18 @@ pub fn card_texts(record: &MessageRecord) -> Vec<String> {
         .collect()
 }
 
+/// The reactions of a stored message. An entry that is no reaction (`chatsvc::ANNOTATION_KEYS`) is
+/// left out here as well: a record stored before the parser left it out still carries it.
 pub fn reactions(record: &MessageRecord) -> Vec<ReactionInfo> {
     if matches!(record.reactions_json.trim(), "" | "[]") {
         return Vec::new();
     }
-    serde_json::from_str(&record.reactions_json).unwrap_or_default()
+    let stored: Vec<ReactionInfo> =
+        serde_json::from_str(&record.reactions_json).unwrap_or_default();
+    stored
+        .into_iter()
+        .filter(|reaction| !chatsvc::ANNOTATION_KEYS.contains(&reaction.reaction_type.as_str()))
+        .collect()
 }
 
 pub fn mentions(record: &MessageRecord) -> Vec<MentionInfo> {
@@ -1337,6 +1344,21 @@ mod tests {
         let parsed = reactions(&stored);
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].created_at, None);
+    }
+
+    #[test]
+    fn a_stored_entry_that_is_no_reaction_is_left_out() {
+        // Records stored before the parser left the entry out still carry it.
+        let mut stored = record("", "[]");
+        stored.reactions_json = r#"[
+            {"reaction_type":"reactionsConsumptionHorizon","user_id":"me","user_name":null},
+            {"reaction_type":"\ud83d\udd25","user_id":"a","user_name":null}
+        ]"#
+        .to_owned();
+        let parsed = reactions(&stored);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].reaction_type, "\u{1F525}");
+        assert_eq!(parsed[0].user_id.as_deref(), Some("a"));
     }
 
     #[test]

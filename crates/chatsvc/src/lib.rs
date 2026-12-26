@@ -104,7 +104,9 @@ pub use chat_settings::{
 pub use conversations::{ConversationState, Conversations};
 pub use copy_restriction::copy_blocked;
 pub use drafts::{ComposeDraft, DraftList, ScheduledDraft, ScheduledDrafts};
-pub use emotions::{EmotionReaction, MessageEmotions, parse_message_emotions, user_id_from_mri};
+pub use emotions::{
+    ANNOTATION_KEYS, EmotionReaction, MessageEmotions, parse_message_emotions, user_id_from_mri,
+};
 pub use error::{Error, Result};
 pub use forward::{ForwardResult, MAX_FORWARD_MESSAGES};
 pub use gifs::{Gif, Gifs};

@@ -11,7 +11,6 @@ use chatsvc::graph_events::{event_detail, is_event, user_id};
 
 const BOT_PREFIX: &str = "28:";
 const FORWARD_CONTEXT: &str = "originalMessageContext";
-const ANNOTATION_KEYS: [&str; 3] = ["follow", "star", "acks"];
 const SWIFT_MARKER: &str = "<Swift b64=\"";
 
 /// A chat service message as Graph would serve it, so the record mapping stays the same for both sources.
@@ -151,7 +150,6 @@ fn reactions(native: &Value) -> Value {
         emotions
             .into_iter()
             .flat_map(|message| message.reactions)
-            .filter(|reaction| !ANNOTATION_KEYS.contains(&reaction.key.as_str()))
             .map(|reaction| {
                 json!({
                     "reactionType": chatsvc::reaction_glyph_for_key(&reaction.key).unwrap_or(reaction.key),
@@ -392,6 +390,25 @@ mod tests {
         assert!(record.edited_at.is_some());
         assert!(record.mentions_json.contains("\"user_id\":\"bob\""));
         assert_eq!(record.importance, store::MessageImportance::High);
+    }
+
+    #[test]
+    fn a_reactions_consumption_horizon_entry_is_not_a_reaction() {
+        let message = native(
+            "RichText/Html",
+            "<p>hi</p>",
+            json!({
+                "emotions": [
+                    {"key": "reactionsConsumptionHorizon", "users": [
+                        {"mri": "8:orgid:ann", "time": 1794474799021i64, "value": "1"}
+                    ]},
+                    {"key": "fire", "users": [{"mri": "8:orgid:bob", "time": 1794474799022i64, "value": "1"}]}
+                ],
+            }),
+        );
+        let graph = graph_message(CHAT, &message).unwrap();
+        assert_eq!(graph.reactions.len(), 1);
+        assert_eq!(graph.reactions[0].reaction_type, "🔥");
     }
 
     #[test]

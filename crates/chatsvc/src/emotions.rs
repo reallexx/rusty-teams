@@ -6,7 +6,11 @@ use crate::messages::{MessageTransport, Messages, ensure_success};
 use crate::window::WindowDirection;
 
 const ORGID_PREFIX: &str = "8:orgid:";
-const ANNOTATION_KEYS: [&str; 3] = ["follow", "star", "acks"];
+/// Entries the chat service keeps among the emotions of a message that are not reactions. The Teams
+/// client leaves them out when it draws the pills: `follow`, `star` and `acks` always;
+/// `reactionsConsumptionHorizon` when it runs with `enableSkypeMessagesInTFL` on, which is where we
+/// have seen the entry (personal accounts).
+pub const ANNOTATION_KEYS: [&str; 4] = ["follow", "star", "acks", "reactionsConsumptionHorizon"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmotionReaction {
@@ -137,6 +141,25 @@ mod tests {
             .map(|reaction| reaction.key.as_str())
             .collect();
         assert_eq!(keys, ["like"]);
+    }
+
+    #[test]
+    fn the_reactions_consumption_horizon_is_not_a_reaction() {
+        let body = json!({"messages": [
+            {"id": "1", "properties": {"emotions": [
+                {"key": "reactionsConsumptionHorizon", "users": [
+                    {"mri": "8:live:ccc", "time": 5_i64, "value": "1"}
+                ]},
+                {"key": "fire", "users": [{"mri": "8:live:ddd", "time": 6_i64, "value": "1"}]}
+            ]}}
+        ]});
+        let parsed = parse_message_emotions(&body);
+        let keys: Vec<&str> = parsed[0]
+            .reactions
+            .iter()
+            .map(|reaction| reaction.key.as_str())
+            .collect();
+        assert_eq!(keys, ["fire"]);
     }
 
     #[test]
